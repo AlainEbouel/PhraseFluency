@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { GraduationCap } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, GraduationCap } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
   confirmImport,
@@ -30,9 +30,10 @@ import type {
   SharedSentencesPreview,
 } from "../../api/admin";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
-import { DIFFICULTY_LABELS } from "../../constants/difficulty";
+import { DIFFICULTY_LABELS, DIFFICULTY_ORDER, DIFFICULTY_PILL } from "../../constants/difficulty";
 import {
   TEXT_PROGRESS_STATUS_LABELS,
+  TEXT_PROGRESS_STATUS_ORDER,
   TEXT_PROGRESS_STATUS_PILL,
 } from "../../constants/textProgressStatus";
 import { useAuth } from "../auth/AuthContext";
@@ -604,20 +605,90 @@ function UsersTab() {
   );
 }
 
+type BankSortKey = "text" | "level" | "status" | "presented" | "natural" | "incorrect";
+
+interface BankSort {
+  key: BankSortKey;
+  direction: 1 | -1;
+}
+
+const STATUS_ORDER: readonly string[] = TEXT_PROGRESS_STATUS_ORDER;
+const LEVEL_ORDER: readonly string[] = DIFFICULTY_ORDER;
+
+// Unknown values sort last instead of first (indexOf would give -1).
+function rankIn(order: readonly string[], value: string): number {
+  const index = order.indexOf(value);
+  return index === -1 ? order.length : index;
+}
+
+function normalizeForSearch(value: string): string {
+  return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function compareBankItems(key: BankSortKey, a: AdminUserTextBankItem, b: AdminUserTextBankItem): number {
+  switch (key) {
+    case "text":
+      return a.french_text.localeCompare(b.french_text, "fr");
+    case "level":
+      return rankIn(LEVEL_ORDER, a.difficulty) - rankIn(LEVEL_ORDER, b.difficulty);
+    case "status":
+      return rankIn(STATUS_ORDER, a.status) - rankIn(STATUS_ORDER, b.status);
+    case "presented":
+      return a.times_presented - b.times_presented;
+    case "natural":
+      return a.natural_count - b.natural_count;
+    case "incorrect":
+      return a.incorrect_count - b.incorrect_count;
+    default:
+      return 0;
+  }
+}
+
+const TIE_BREAK_KEYS: BankSortKey[] = ["status", "level", "text"];
+
+function SortableHeader({
+  label,
+  sortKey,
+  sort,
+  onSort,
+}: {
+  label: string;
+  sortKey: BankSortKey;
+  sort: BankSort;
+  onSort: (key: BankSortKey) => void;
+}) {
+  const isSorted = sort.key === sortKey;
+  const Icon = !isSorted ? ArrowUpDown : sort.direction === 1 ? ArrowUp : ArrowDown;
+  return (
+    <th aria-sort={isSorted ? (sort.direction === 1 ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        className={`sortable-header${isSorted ? " is-sorted" : ""}`}
+        onClick={() => onSort(sortKey)}
+      >
+        {label}
+        <Icon aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
 function UserBankView({ user, onBack }: { user: AdminUser; onBack: () => void }) {
   const [items, setItems] = useState<AdminUserTextBankItem[] | null>(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<BankSort>({ key: "status", direction: 1 });
+  const [hiddenStatuses, setHiddenStatuses] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<AdminUserTextBankItem | null>(null);
 
-  function reload(currentSearch: string) {
-    fetchAdminUserTextBank(user.id, currentSearch || undefined)
+  function reload() {
+    fetchAdminUserTextBank(user.id)
       .then(setItems)
       .catch(() => setItems([]));
   }
 
   useEffect(() => {
-    reload("");
+    reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
 
@@ -627,12 +698,54 @@ function UserBankView({ user, onBack }: { user: AdminUser; onBack: () => void })
     try {
       await disableTextForUser(user.id, confirmTarget.text_id);
       setConfirmTarget(null);
-      reload(search);
+      reload();
     } catch {
       setError("Impossible de désactiver ce texte.");
       setConfirmTarget(null);
     }
   }
+
+  function handleSort(key: BankSortKey) {
+    setSort((current) =>
+      current.key === key ? { key, direction: current.direction === 1 ? -1 : 1 } : { key, direction: 1 }
+    );
+  }
+
+  function toggleStatus(status: string) {
+    setHiddenStatuses((current) => {
+      const next = new Set(current);
+      if (next.has(status)) {
+        next.delete(status);
+      } else {
+        next.add(status);
+      }
+      return next;
+    });
+  }
+
+  const allItems = items ?? [];
+  const statusCounts = new Map<string, number>();
+  for (const item of allItems) {
+    statusCounts.set(item.status, (statusCounts.get(item.status) ?? 0) + 1);
+  }
+  const statuses = [
+    ...STATUS_ORDER,
+    ...[...statusCounts.keys()].filter((status) => !STATUS_ORDER.includes(status)),
+  ];
+
+  const needle = normalizeForSearch(search.trim());
+  const visibleItems = allItems
+    .filter((item) => !hiddenStatuses.has(item.status))
+    .filter((item) => !needle || normalizeForSearch(item.french_text).includes(needle))
+    .sort((a, b) => {
+      const primary = compareBankItems(sort.key, a, b) * sort.direction;
+      if (primary !== 0) return primary;
+      for (const key of TIE_BREAK_KEYS) {
+        const tie = compareBankItems(key, a, b);
+        if (tie !== 0) return tie;
+      }
+      return 0;
+    });
 
   return (
     <div>
@@ -641,37 +754,78 @@ function UserBankView({ user, onBack }: { user: AdminUser; onBack: () => void })
       </button>
       <h2>Banque de {user.email}</h2>
 
+      <section className="card bank-status-summary" aria-labelledby="bank-status-title">
+        <div className="bank-status-summary-header">
+          <h2 id="bank-status-title">Questions par statut</h2>
+          <span className="bank-status-total">Total : {allItems.length}</span>
+        </div>
+        <ul className="bank-status-list">
+          {statuses.map((status) => {
+            const count = statusCounts.get(status) ?? 0;
+            return (
+              <li key={status}>
+                <label className={`bank-status-option${count === 0 ? " is-empty" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={!hiddenStatuses.has(status)}
+                    onChange={() => toggleStatus(status)}
+                  />
+                  <span className={`pill ${TEXT_PROGRESS_STATUS_PILL[status] ?? "pill"}`}>
+                    {TEXT_PROGRESS_STATUS_LABELS[status] ?? status}
+                  </span>
+                  <span className="bank-status-count">{count}</span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="bank-status-actions">
+          <button type="button" className="link-button" onClick={() => setHiddenStatuses(new Set())}>
+            Tout afficher
+          </button>
+          <button type="button" className="link-button" onClick={() => setHiddenStatuses(new Set(statuses))}>
+            Tout masquer
+          </button>
+        </div>
+      </section>
+
       <div className="admin-search-row">
         <input
-          type="text"
+          type="search"
           placeholder="Rechercher un texte français..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && reload(search)}
+          aria-label="Rechercher un texte français"
         />
-        <button type="button" onClick={() => reload(search)}>
-          Rechercher
-        </button>
       </div>
 
       {error && <p className="error-text">{error}</p>}
 
-      <div className="card">
-        <table className="stats-table">
+      <div className="card table-scroll">
+        {items !== null && (
+          <p className="page-subtitle">
+            {visibleItems.length} question(s) affichée(s) sur {allItems.length}
+          </p>
+        )}
+        <table className="stats-table bank-table">
           <thead>
             <tr>
-              <th>Texte</th>
-              <th>Statut</th>
-              <th>Présenté</th>
-              <th>Réponses naturelles</th>
-              <th>Réponses incorrectes</th>
+              <SortableHeader label="Texte" sortKey="text" sort={sort} onSort={handleSort} />
+              <SortableHeader label="Niveau" sortKey="level" sort={sort} onSort={handleSort} />
+              <SortableHeader label="Statut" sortKey="status" sort={sort} onSort={handleSort} />
+              <SortableHeader label="Présenté" sortKey="presented" sort={sort} onSort={handleSort} />
+              <SortableHeader label="Réponses naturelles" sortKey="natural" sort={sort} onSort={handleSort} />
+              <SortableHeader label="Réponses incorrectes" sortKey="incorrect" sort={sort} onSort={handleSort} />
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {items?.map((item) => (
+            {visibleItems.map((item) => (
               <tr key={item.text_id}>
                 <td>{item.french_text}</td>
+                <td>
+                  <span className={`pill ${DIFFICULTY_PILL[item.difficulty] ?? ""}`}>{item.difficulty}</span>
+                </td>
                 <td>
                   <span className={`pill ${TEXT_PROGRESS_STATUS_PILL[item.status] ?? "pill"}`}>
                     {TEXT_PROGRESS_STATUS_LABELS[item.status] ?? item.status}
@@ -692,6 +846,9 @@ function UserBankView({ user, onBack }: { user: AdminUser; onBack: () => void })
           </tbody>
         </table>
         {items?.length === 0 && <p className="empty-state">Aucun texte pour l'instant.</p>}
+        {items !== null && items.length > 0 && visibleItems.length === 0 && (
+          <p className="empty-state">Aucune question ne correspond aux statuts ou à la recherche choisis.</p>
+        )}
       </div>
 
       {confirmTarget && (

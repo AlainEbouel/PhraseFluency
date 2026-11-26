@@ -109,6 +109,7 @@ class UserSummaryOut(BaseModel):
 class UserTextBankItemOut(BaseModel):
     text_id: uuid.UUID
     french_text: str
+    difficulty: Difficulty
     status: TextProgressStatus
     natural_count: int
     incorrect_count: int

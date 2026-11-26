@@ -1593,6 +1593,117 @@ button {
   font-family: inherit;
 }
 
+.bank-status-summary {
+  margin-bottom: var(--space-4);
+}
+
+.bank-status-summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.bank-status-summary-header h2 {
+  margin-bottom: 0;
+}
+
+.bank-status-total {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bank-status-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0 0 var(--space-3) 0;
+  padding: 0;
+}
+
+.bank-status-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--gridline);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+
+.bank-status-option.is-empty {
+  opacity: 0.55;
+}
+
+.bank-status-count {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 1.5em;
+  text-align: right;
+}
+
+.bank-status-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--brand-hover);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.sortable-header {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sortable-header svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.sortable-header.is-sorted {
+  color: var(--brand-hover);
+}
+
+.bank-table td:first-child {
+  min-width: 16rem;
+}
+
+.bank-table .pill {
+  white-space: nowrap;
+}
+
 .create-user-card {
   margin-bottom: var(--space-5);
 }

@@ -6,7 +6,7 @@ export const TEXT_PROGRESS_STATUS_LABELS: Record<string, string> = {
   MASTERED: "Maîtrisé",
   MANUALLY_ACQUIRED: "Acquis manuellement",
   DISABLED: "Désactivé",
-  BENCHED: "En pause (niveau)",
+  BENCHED: "En pause",
 };
 
 export const TEXT_PROGRESS_STATUS_PILL: Record<string, string> = {
@@ -19,3 +19,15 @@ export const TEXT_PROGRESS_STATUS_PILL: Record<string, string> = {
   BENCHED: "pill-warning",
   UNSEEN: "pill",
 };
+
+// Admin bank sort order, as specified by the product owner.
+export const TEXT_PROGRESS_STATUS_ORDER = [
+  "UNSEEN",
+  "BENCHED",
+  "ACTIVE",
+  "MASTERED",
+  "MANUALLY_ACQUIRED",
+  "WAITING_FOR_TEST_ASSIGNMENT",
+  "TEST_ASSIGNED",
+  "DISABLED",
+] as const;

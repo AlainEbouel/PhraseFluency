@@ -871,11 +871,12 @@ def manually_acquire_text(db: Session, user_id: uuid.UUID, text_id: uuid.UUID) -
 
 def list_user_text_bank(
     db: Session, user_id: uuid.UUID, search: str | None = None
-) -> list[tuple[uuid.UUID, str, TextProgressStatus, int, int, int]]:
+) -> list[tuple[uuid.UUID, str, Difficulty, TextProgressStatus, int, int, int]]:
     query = (
         select(
             UserTextProgress.text_id,
             TextVersion.french_text,
+            TextVersion.difficulty,
             UserTextProgress.status,
             UserTextProgress.natural_count,
             UserTextProgress.incorrect_count,
@@ -1002,11 +1003,12 @@ def resolve_duplicate_texts(db: Session, difficulty: Difficulty) -> DuplicateRes
 
 def get_user_text_bank_item(
     db: Session, user_id: uuid.UUID, text_id: uuid.UUID
-) -> tuple[uuid.UUID, str, TextProgressStatus, int, int, int] | None:
+) -> tuple[uuid.UUID, str, Difficulty, TextProgressStatus, int, int, int] | None:
     return db.execute(
         select(
             UserTextProgress.text_id,
             TextVersion.french_text,
+            TextVersion.difficulty,
             UserTextProgress.status,
             UserTextProgress.natural_count,
             UserTextProgress.incorrect_count,

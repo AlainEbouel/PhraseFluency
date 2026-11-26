@@ -258,10 +258,11 @@ def enable_user(
 
 
 def _bank_item(row: tuple) -> UserTextBankItemOut:
-    text_id, french_text, status_, natural_count, incorrect_count, times_presented = row
+    text_id, french_text, difficulty, status_, natural_count, incorrect_count, times_presented = row
     return UserTextBankItemOut(
         text_id=text_id,
         french_text=french_text,
+        difficulty=difficulty,
         status=status_,
         natural_count=natural_count,
         incorrect_count=incorrect_count,

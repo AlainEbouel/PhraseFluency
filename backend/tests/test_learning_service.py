@@ -1691,7 +1691,7 @@ class TestListUserTextBank:
         rows = service.list_user_text_bank(db_session, user.id)
 
         assert len(rows) == 2
-        statuses = {text_id: status for text_id, _, status, *_ in rows}
+        statuses = {text_id: status for text_id, _, _, status, *_ in rows}
         assert statuses[progress_rows[0].text_id] == TextProgressStatus.DISABLED
 
     def test_search_filters_by_french_text(self, db_session):

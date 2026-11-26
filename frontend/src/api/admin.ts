@@ -148,6 +148,7 @@ export function enableUser(userId: string): Promise<AdminUser> {
 export interface AdminUserTextBankItem {
   text_id: string;
   french_text: string;
+  difficulty: string;
   status: string;
   natural_count: number;
   incorrect_count: number;
