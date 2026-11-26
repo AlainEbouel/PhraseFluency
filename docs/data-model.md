@@ -88,6 +88,11 @@ Possible statuses:
 -   MASTERED
 -   MANUALLY_ACQUIRED
 -   DISABLED
+-   BENCHED
+
+`BENCHED` is a temporary, system-driven pause caused by a CEFR tier
+rebalance; it keeps every counter and is reversible (see
+learning-engine.md).
 
 `DISABLED` is admin-only and permanent: an admin can hide a specific text
 from one user's bank (from any status, including one they've never seen),

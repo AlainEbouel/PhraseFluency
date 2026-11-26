@@ -364,10 +364,10 @@ def prioritized_tiers(
 
 def should_activate_next(
     active_count: int,
-    unseen_available: bool,
+    replacement_available: bool,
     target_active_count: int = DEFAULT_ACTIVE_BANK_SIZE,
 ) -> bool:
-    return unseen_available and active_count < target_active_count
+    return replacement_available and active_count < target_active_count
 
 
 @dataclass(frozen=True)

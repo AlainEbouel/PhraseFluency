@@ -85,30 +85,38 @@ activates into their bank before this choice is made — `GET
 /api/v1/learning/next` signals that a level is required instead of
 serving an exercise or the empty-bank message.
 
-Once chosen, the 100-text active bank is composed around three tiers
-relative to that level:
+Once chosen, the 100-text active bank is composed of two tiers:
 
--   15% at the chosen level itself;
--   75% at the next level up (the aspirational target);
--   10% two levels up.
+-   `current_level`, at `current_level_share` of the bank (default 25%);
+-   `target_level`, the level the user wants to reach, at the rest.
 
-Levels past C2 clamp to C2; if two tiers clamp to the same level their
-shares merge (e.g. a C1 choice yields 15% C1 / 85% C2; a C2 choice
-yields 100% C2).
+`current_level_share` cannot exceed 50% while the target differs from
+the current level; setting `target_level = current_level` collapses the
+bank to a single 100% tier instead.
 
 As texts leave the active bank (mastered, disabled, manually acquired),
 each replacement is chosen to reduce whichever tier is furthest below
 its target share of the current bank size, not on a fixed schedule -
 this keeps the composition self-correcting rather than drifting.
 
-If a tier has no unseen text left, the next most-deficient tier is
-tried instead. If all three weighted tiers are exhausted, selection
-falls back to the oldest unseen text in the whole corpus, regardless of
-difficulty, exactly as it did before this feature existed.
+Within that tier, a `BENCHED` text (see below) resumes first, most
+progressed first, with all its counters intact; only then is an unseen
+text drawn. If the tier has neither, the next most-deficient tier is
+tried. If both weighted tiers are exhausted, selection falls back to the
+oldest unseen text in the whole corpus, regardless of difficulty. A
+benched text whose level is neither the current nor the target level is
+never reactivated by this top-up.
 
-Choosing a level is currently a one-time action (no self-service
-"change my level" flow yet); already-active texts are never
-retroactively reshuffled when a level is chosen or the bank tops up.
+### Rebalancing on a level-settings change
+
+Changing `target_level` or `current_level_share` rebalances the active
+bank immediately: texts of an over-represented level, or of a level that
+is no longer one of the two tiers, become `BENCHED` (least progressed
+first), and under-represented tiers are refilled, benched texts first.
+Benching only changes the status: `mastery_score`, every counter and the
+review schedule are kept, so a reactivated text resumes exactly where it
+left off. `BENCHED` is distinct from the admin-only, permanent
+`DISABLED`.
 
 ## Test assignment
 

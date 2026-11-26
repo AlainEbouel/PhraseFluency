@@ -264,33 +264,33 @@ def active_text_counts(db: Session) -> dict[uuid.UUID, int]:
 def activate_up_to_bank_target(
     db: Session, user_id: uuid.UUID, target: int = DEFAULT_ACTIVE_BANK_SIZE
 ) -> int:
-    """Top up the active bank with unseen texts (does not commit).
+    """Top up the active bank (does not commit).
 
     Selection is difficulty-weighted around the user's chosen level (see
     docs/learning-engine.md); nothing activates until a level is chosen.
+    Within a weighted tier, a benched text resumes before an unseen one is
+    drawn, so its earlier progress is not left behind.
     """
     learning_state = get_or_create_learning_state(db, user_id)
-    current_level = learning_state.current_level
-    target_level = learning_state.target_level
-    current_level_share = learning_state.current_level_share
     insertion_gap = learning_state.new_text_insertion_gap
     activated = 0
-    while should_activate_next(
-        _active_count(db, user_id),
-        _has_unseen_text(db, user_id, current_level, target_level, current_level_share),
-        target,
-    ):
-        candidate = _next_unseen_text(db, user_id, current_level, target_level, current_level_share)
-        if candidate is None:
+    while True:
+        replacement = _next_replacement(db, user_id, learning_state)
+        if not should_activate_next(_active_count(db, user_id), replacement is not None, target):
             break
-        progress = UserTextProgress(
-            user_id=user_id,
-            text_id=candidate.id,
-            status=TextProgressStatus.ACTIVE,
-            first_seen_at=utcnow(),
-            rotation_position=_insert_rotation_position(db, user_id, insertion_gap),
-        )
-        db.add(progress)
+        if isinstance(replacement, UserTextProgress):
+            _apply_domain(replacement, reactivate(_to_domain(replacement)))
+            db.add(replacement)
+        else:
+            db.add(
+                UserTextProgress(
+                    user_id=user_id,
+                    text_id=replacement.id,
+                    status=TextProgressStatus.ACTIVE,
+                    first_seen_at=utcnow(),
+                    rotation_position=_insert_rotation_position(db, user_id, insertion_gap),
+                )
+            )
         db.flush()
         activated += 1
     return activated
@@ -298,19 +298,6 @@ def activate_up_to_bank_target(
 
 def _seen_text_ids_subquery(user_id: uuid.UUID):
     return select(UserTextProgress.text_id).where(UserTextProgress.user_id == user_id)
-
-
-def _has_unseen_text(
-    db: Session,
-    user_id: uuid.UUID,
-    current_level: Difficulty | None,
-    target_level: Difficulty | None,
-    current_level_share: float,
-) -> bool:
-    return (
-        _next_unseen_text(db, user_id, current_level, target_level, current_level_share)
-        is not None
-    )
 
 
 def _active_counts_by_difficulty(db: Session, user_id: uuid.UUID) -> dict[Difficulty, int]:
@@ -358,24 +345,27 @@ def _next_unseen_text_any_difficulty(db: Session, user_id: uuid.UUID) -> Text | 
     )
 
 
-def _next_unseen_text(
-    db: Session,
-    user_id: uuid.UUID,
-    current_level: Difficulty | None,
-    target_level: Difficulty | None,
-    current_level_share: float,
-) -> Text | None:
+def _next_replacement(
+    db: Session, user_id: uuid.UUID, learning_state: UserLearningState
+) -> UserTextProgress | Text | None:
+    """The next text to fill an active slot: a benched row to reactivate,
+    or an unseen Text to start. Tiers are tried most-under-served-first."""
+    current_level = learning_state.current_level
+    target_level = learning_state.target_level
     if current_level is None or target_level is None:
         return None
 
-    weights = tier_weights(current_level, target_level, current_level_share)
+    weights = tier_weights(current_level, target_level, learning_state.current_level_share)
     active_counts = _active_counts_by_difficulty(db, user_id)
     for difficulty in prioritized_tiers(weights, active_counts):
+        benched = _benched_texts_at_difficulty(db, user_id, difficulty, limit=1)
+        if benched:
+            return benched[0]
         candidate = _next_unseen_text_at_difficulty(db, user_id, difficulty)
         if candidate is not None:
             return candidate
 
-    # All weighted tiers are exhausted: draw from whatever remains.
+    # Weighted tiers exhausted: any unseen text, never a benched one outside current/target levels.
     return _next_unseen_text_any_difficulty(db, user_id)
 
 

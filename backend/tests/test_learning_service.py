@@ -446,11 +446,13 @@ class TestRebalanceActiveBank:
         user = make_user_without_level(db_session)
         for _ in range(2):
             make_text(db_session, difficulty=Difficulty.B2)
-        make_text(db_session, difficulty=Difficulty.C1)
+        # Enough C1 supply that the post-rebalance top-up has no slot left for a benched B2 text.
+        for _ in range(2):
+            make_text(db_session, difficulty=Difficulty.C1)
         learning_state = service.get_or_create_learning_state(db_session, user.id)
         learning_state.current_level = Difficulty.B2
         learning_state.target_level = Difficulty.C1
-        learning_state.current_level_share = 1.0  # only B2 has supply at this point anyway
+        learning_state.current_level_share = 1.0
         db_session.commit()
         service.activate_up_to_bank_target(db_session, user.id, target=2)
 
@@ -479,6 +481,53 @@ class TestRebalanceActiveBank:
         reactivated_row = db_session.get(UserTextProgress, (user.id, target_row.text_id))
         assert reactivated_row.status == TextProgressStatus.ACTIVE
         assert reactivated_row.mastery_score == 3
+
+
+def _user_at_single_level(db_session, level=Difficulty.B2) -> User:
+    user = make_user_without_level(db_session)
+    learning_state = service.get_or_create_learning_state(db_session, user.id)
+    learning_state.current_level = level
+    learning_state.target_level = level
+    db_session.commit()
+    return user
+
+
+class TestBenchedTextsResumeOnTopUp:
+    def test_a_benched_text_at_a_weighted_level_resumes_before_an_unseen_one(self, db_session):
+        benched_text = make_text(db_session, difficulty=Difficulty.B2)
+        unseen_text = make_text(db_session, difficulty=Difficulty.B2)
+        user = _user_at_single_level(db_session)
+        db_session.add(
+            UserTextProgress(
+                user_id=user.id,
+                text_id=benched_text.id,
+                status=TextProgressStatus.BENCHED,
+                mastery_score=3,
+            )
+        )
+        db_session.commit()
+
+        activated = service.activate_up_to_bank_target(db_session, user.id, target=1)
+
+        assert activated == 1
+        resumed = db_session.get(UserTextProgress, (user.id, benched_text.id))
+        assert resumed.status == TextProgressStatus.ACTIVE
+        assert resumed.mastery_score == 3
+        assert db_session.get(UserTextProgress, (user.id, unseen_text.id)) is None
+
+    def test_a_benched_text_outside_the_current_and_target_levels_stays_benched(self, db_session):
+        benched_c1 = make_text(db_session, difficulty=Difficulty.C1)
+        make_text(db_session, difficulty=Difficulty.B2)
+        user = _user_at_single_level(db_session)
+        db_session.add(
+            UserTextProgress(user_id=user.id, text_id=benched_c1.id, status=TextProgressStatus.BENCHED)
+        )
+        db_session.commit()
+
+        activated = service.activate_up_to_bank_target(db_session, user.id, target=2)
+
+        assert activated == 1
+        assert db_session.get(UserTextProgress, (user.id, benched_c1.id)).status == TextProgressStatus.BENCHED
 
 
 class TestGetNextExercise:

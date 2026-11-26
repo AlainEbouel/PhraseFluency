@@ -370,13 +370,13 @@ class TestImperfectCompletionToTestWaiting:
 
 class TestActivationReplacement:
     def test_activates_next_when_below_target_and_unseen_available(self):
-        assert should_activate_next(active_count=99, unseen_available=True) is True
+        assert should_activate_next(active_count=99, replacement_available=True) is True
 
     def test_does_not_activate_when_bank_full(self):
-        assert should_activate_next(active_count=100, unseen_available=True) is False
+        assert should_activate_next(active_count=100, replacement_available=True) is False
 
     def test_does_not_activate_when_no_unseen_left(self):
-        assert should_activate_next(active_count=50, unseen_available=False) is False
+        assert should_activate_next(active_count=50, replacement_available=False) is False
 
 
 class TestOnlyActiveTextsReceiveAttempts:
