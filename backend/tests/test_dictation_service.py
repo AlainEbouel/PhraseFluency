@@ -8,6 +8,7 @@ from app.modules.evaluations.engine import EvaluationEngine
 from app.modules.evaluations.enums import InputMethod, Verdict
 from app.modules.evaluations.ports import EvaluationResult, ReferenceGenerationResult
 from app.modules.learning import service as learning_service
+from app.modules.learning.models import PracticeAnswer
 from app.modules.texts.models import Difficulty, ExerciseType, Text, TextVersion
 from app.modules.users.models import User, UserRole
 
@@ -219,6 +220,24 @@ class TestSubmitDictationAnswer:
         assert result.series_success_count == 1
         assert result.series_points == 0  # dictation never scores points
         assert result.series_completed is False
+
+    def test_a_dictation_answer_is_logged_for_the_practice_calendar(self, db_session):
+        user = make_user(db_session)
+        text = make_text(db_session)
+
+        service.submit_dictation_answer(
+            db_session,
+            FakeEngine(),
+            user,
+            text_id=text.id,
+            transcript=REFERENCE_TEXT,
+            submission_id="sub-1",
+        )
+
+        logged = db_session.scalars(
+            select(PracticeAnswer).where(PracticeAnswer.user_id == user.id)
+        ).all()
+        assert [row.series_goal for row in logged] == [10]
 
     def test_an_incorrect_transcript_still_advances_the_series_without_success(self, db_session):
         user = make_user(db_session)

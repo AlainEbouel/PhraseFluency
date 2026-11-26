@@ -6,10 +6,14 @@ and orchestration live in service.py.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
+from datetime import date
+from fractions import Fraction
 
 from app.modules.evaluations.enums import Verdict
-from app.modules.learning.enums import TextProgressStatus
+from app.modules.learning.enums import PracticeDayState, TextProgressStatus
 from app.modules.texts.models import Difficulty
 
 NATURAL_POINTS = 2
@@ -326,6 +330,36 @@ def advance_series(
         completed=progress >= series_goal,
     )
 
+
+
+def daily_series_count(answers_by_goal: Iterable[tuple[int, int]]) -> Fraction:
+    """Series completed in one day, from (series_goal, answer_count) pairs.
+
+    Each committed answer is worth 1/goal of the series goal in force when
+    it was made, so changing the goal later never rewrites past days.
+    Exact arithmetic keeps "is this a whole number of series" reliable.
+    """
+    return sum((Fraction(count, goal) for goal, count in answers_by_goal), Fraction(0))
+
+
+def displayed_series_count(series_count: Fraction) -> float:
+    """Two decimals, truncated rather than rounded so an unfinished day
+    never reads as a whole number (199/200 shows 0.99, never 1.00)."""
+    return math.floor(series_count * 100) / 100
+
+
+def practice_day_state(
+    day: date, *, tracking_started_on: date, today: date, series_count: Fraction
+) -> PracticeDayState:
+    if day < tracking_started_on:
+        return PracticeDayState.BEFORE_TRACKING
+    if day > today:
+        return PracticeDayState.FUTURE
+    if series_count == 0:
+        return PracticeDayState.NONE
+    if series_count.denominator == 1:
+        return PracticeDayState.COMPLETE
+    return PracticeDayState.PARTIAL
 
 def tier_weights(
     current_level: Difficulty,

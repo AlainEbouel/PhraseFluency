@@ -114,3 +114,20 @@ export interface ExploreResult {
   feedback: string;
   writing_issues: string[];
 }
+
+export type PracticeDayState = "BEFORE_TRACKING" | "FUTURE" | "NONE" | "COMPLETE" | "PARTIAL";
+
+export interface PracticeCalendarDay {
+  day: string;
+  state: PracticeDayState;
+  series_count: number;
+  answer_count: number;
+}
+
+export interface PracticeCalendar {
+  year: number;
+  month: number;
+  first_month: string;
+  current_month: string;
+  days: PracticeCalendarDay[];
+}

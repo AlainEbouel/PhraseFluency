@@ -1,6 +1,7 @@
 import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,7 @@ from app.modules.learning.schemas import (
     LevelSettingsRejectedOut,
     NoExerciseAvailableOut,
     PendingSubmitOut,
+    PracticeCalendarOut,
     ProgressOut,
     ReevaluateOut,
     RepetitionOut,
@@ -108,6 +110,24 @@ def update_series_settings(
 ):
     learning_state = service.update_series_settings(db, user.id, series_goal=payload.series_goal)
     return SeriesSettingsOut.model_validate(learning_state)
+
+
+@router.get("/practice-calendar", response_model=PracticeCalendarOut)
+def practice_calendar(
+    year: int = Query(ge=2000, le=2100),
+    month: int = Query(ge=1, le=12),
+    tz: str = Query("UTC", max_length=64),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    try:
+        zone = ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown time zone") from exc
+    calendar = service.practice_calendar(db, user.id, year=year, month=month, tz=zone)
+    # Persists the tracking start of a learning state created by this read.
+    db.commit()
+    return PracticeCalendarOut.model_validate(calendar)
 
 
 @router.get("/insertion-settings", response_model=InsertionSettingsOut)

@@ -1,4 +1,6 @@
 import uuid
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
@@ -12,8 +14,8 @@ from app.modules.evaluations.ports import (
     SourceTextAssessmentResult,
 )
 from app.modules.learning import service
-from app.modules.learning.enums import TextProgressStatus
-from app.modules.learning.models import UserTextProgress
+from app.modules.learning.enums import PracticeDayState, TextProgressStatus
+from app.modules.learning.models import PracticeAnswer, UserTextProgress
 from app.modules.tests.models import Test, TestText
 from app.modules.texts.models import Difficulty, ExerciseType, Text, TextVersion
 from app.modules.users.models import User, UserRole
@@ -1833,3 +1835,114 @@ class TestExploreAlternative:
 
         with pytest.raises(ValueError):
             service.explore_alternative(db_session, engine, user, uuid.uuid4(), "some sentence")
+
+
+class TestPracticeAnswerLog:
+    def _answer(self, db_session, user, verdict):
+        next_ex = service.get_next_exercise(db_session, user)
+        engine = FakeEngine(evaluation_results=[eval_result(verdict)])
+        return service.submit_answer(
+            db_session, engine, user, text_id=next_ex.progress.text_id,
+            user_answer="answer", input_method=InputMethod.KEYBOARD,
+            submission_id=str(uuid.uuid4()),
+        )
+
+    def _logged(self, db_session, user):
+        return db_session.scalars(
+            select(PracticeAnswer).where(PracticeAnswer.user_id == user.id)
+        ).all()
+
+    def test_a_committed_answer_is_logged_with_the_goal_in_force(self, db_session):
+        user = make_user(db_session)
+        make_text(db_session)
+        service.update_series_settings(db_session, user.id, series_goal=25)
+
+        self._answer(db_session, user, Verdict.CORRECT_NATURAL)
+
+        logged = self._logged(db_session, user)
+        assert [row.series_goal for row in logged] == [25]
+
+    def test_a_pending_retry_offer_is_not_logged(self, db_session):
+        user = make_user(db_session)
+        make_text(db_session)
+
+        result = self._answer(db_session, user, Verdict.CORRECT_UNNATURAL)
+
+        assert result.committed is False
+        assert self._logged(db_session, user) == []
+
+
+def _log_answers(db_session, user, at: datetime, count: int, series_goal: int = 25) -> None:
+    for _ in range(count):
+        db_session.add(PracticeAnswer(user_id=user.id, series_goal=series_goal, created_at=at))
+    db_session.commit()
+
+
+class TestPracticeCalendar:
+    UTC = ZoneInfo("UTC")
+
+    def _user_tracked_since(self, db_session, started_at: datetime) -> User:
+        user = make_user(db_session)
+        learning_state = service.get_or_create_learning_state(db_session, user.id)
+        learning_state.practice_tracking_started_at = started_at
+        db_session.commit()
+        return user
+
+    def _days(self, calendar):
+        return {entry.day.day: entry for entry in calendar.days}
+
+    def test_lists_every_day_of_the_month(self, db_session):
+        user = make_user(db_session)
+
+        calendar = service.practice_calendar(db_session, user.id, year=2026, month=11, tz=self.UTC)
+
+        assert [entry.day for entry in calendar.days] == [date(2026, 11, d) for d in range(1, 31)]
+
+    def test_classifies_each_day_against_the_series_goal(self, db_session):
+        user = self._user_tracked_since(db_session, datetime(2026, 11, 10, 12, tzinfo=timezone.utc))
+        _log_answers(db_session, user, datetime(2026, 11, 15, 15, tzinfo=timezone.utc), 37)
+        _log_answers(db_session, user, datetime(2026, 11, 16, 15, tzinfo=timezone.utc), 12)
+        _log_answers(db_session, user, datetime(2026, 11, 17, 15, tzinfo=timezone.utc), 25)
+
+        calendar = service.practice_calendar(db_session, user.id, year=2026, month=11, tz=self.UTC)
+        days = self._days(calendar)
+
+        assert days[9].state == PracticeDayState.BEFORE_TRACKING
+        assert days[10].state == PracticeDayState.NONE
+        assert (days[15].state, days[15].series_count, days[15].answer_count) == (
+            PracticeDayState.PARTIAL, 1.48, 37
+        )
+        assert (days[16].state, days[16].series_count) == (PracticeDayState.PARTIAL, 0.48)
+        assert (days[17].state, days[17].series_count) == (PracticeDayState.COMPLETE, 1.0)
+        assert calendar.first_month == date(2026, 11, 1)
+
+    def test_days_are_cut_at_midnight_in_the_viewer_time_zone(self, db_session):
+        user = self._user_tracked_since(db_session, datetime(2026, 11, 1, 12, tzinfo=timezone.utc))
+        # 03:00 UTC on Nov 16 is 22:00 on Nov 15 in Toronto.
+        _log_answers(db_session, user, datetime(2026, 11, 16, 3, tzinfo=timezone.utc), 1)
+
+        toronto = self._days(
+            service.practice_calendar(
+                db_session, user.id, year=2026, month=11, tz=ZoneInfo("America/Toronto")
+            )
+        )
+        utc = self._days(service.practice_calendar(db_session, user.id, year=2026, month=11, tz=self.UTC))
+
+        assert (toronto[15].answer_count, toronto[16].answer_count) == (1, 0)
+        assert (utc[15].answer_count, utc[16].answer_count) == (0, 1)
+
+    def test_days_after_today_are_future(self, db_session):
+        user = make_user(db_session)
+
+        calendar = service.practice_calendar(db_session, user.id, year=2099, month=1, tz=self.UTC)
+
+        assert {entry.state for entry in calendar.days} == {PracticeDayState.FUTURE}
+
+    def test_ignores_other_users_answers(self, db_session):
+        user = self._user_tracked_since(db_session, datetime(2026, 11, 1, 12, tzinfo=timezone.utc))
+        other = make_user(db_session)
+        _log_answers(db_session, other, datetime(2026, 11, 15, 15, tzinfo=timezone.utc), 5)
+
+        days = self._days(service.practice_calendar(db_session, user.id, year=2026, month=11, tz=self.UTC))
+
+        assert days[15].answer_count == 0

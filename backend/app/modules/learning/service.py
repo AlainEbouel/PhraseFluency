@@ -9,7 +9,10 @@ single transaction (architecture.md, Reliability: atomic persistence).
 from __future__ import annotations
 
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -33,12 +36,15 @@ from app.modules.learning.engine import (
     TextProgressState,
     advance_series,
     bench,
+    daily_series_count,
     decrease_repetition,
     disable,
+    displayed_series_count,
     increase_repetition,
     insertion_rotation_position,
     manually_acquire,
     points_for_verdict,
+    practice_day_state,
     prioritized_tiers,
     reactivate,
     record_attempt,
@@ -46,8 +52,8 @@ from app.modules.learning.engine import (
     should_activate_next,
     tier_weights,
 )
-from app.modules.learning.enums import TextProgressStatus
-from app.modules.learning.models import UserLearningState, UserTextProgress
+from app.modules.learning.enums import PracticeDayState, TextProgressStatus
+from app.modules.learning.models import PracticeAnswer, UserLearningState, UserTextProgress
 from app.modules.tests.models import Test
 from app.modules.tests.service import assign_new_tests_if_ready
 from app.modules.texts.models import Difficulty, LinguisticReference, Text, TextVersion
@@ -802,6 +808,7 @@ def submit_answer(
         learning_state.series_success_count = series.success_count
         learning_state.series_points = series.points
     db.add(learning_state)
+    record_practice_answer(db, user.id, learning_state.series_goal)
 
     new_tests: list[Test] = []
     if outcome.became_mastered or outcome.entered_test_waiting:
@@ -1123,3 +1130,79 @@ def explore_alternative(
     )
     db.commit()
     return result
+
+
+def record_practice_answer(db: Session, user_id: uuid.UUID, series_goal: int) -> None:
+    """Log one series-advancing answer for the practice calendar (does not commit)."""
+    db.add(PracticeAnswer(user_id=user_id, series_goal=series_goal))
+
+
+@dataclass(frozen=True)
+class PracticeCalendarDay:
+    day: date
+    state: PracticeDayState
+    series_count: float
+    answer_count: int
+
+
+@dataclass(frozen=True)
+class PracticeCalendar:
+    year: int
+    month: int
+    first_month: date
+    current_month: date
+    days: list[PracticeCalendarDay]
+
+
+def practice_calendar(
+    db: Session, user_id: uuid.UUID, *, year: int, month: int, tz: ZoneInfo
+) -> PracticeCalendar:
+    """Completed series per day of one month, with days cut at midnight in
+    the viewer's time zone."""
+    learning_state = get_or_create_learning_state(db, user_id)
+    tracking_started_on = learning_state.practice_tracking_started_at.astimezone(tz).date()
+    today = datetime.now(tz).date()
+
+    first_day = date(year, month, 1)
+    next_first_day = date(year + month // 12, month % 12 + 1, 1)
+    local_day = func.date(func.timezone(tz.key, PracticeAnswer.created_at))
+    rows = db.execute(
+        select(local_day, PracticeAnswer.series_goal, func.count())
+        .where(
+            PracticeAnswer.user_id == user_id,
+            PracticeAnswer.created_at >= datetime.combine(first_day, time.min, tzinfo=tz),
+            PracticeAnswer.created_at < datetime.combine(next_first_day, time.min, tzinfo=tz),
+        )
+        .group_by(local_day, PracticeAnswer.series_goal)
+    ).all()
+    answers_by_day: dict[date, list[tuple[int, int]]] = defaultdict(list)
+    for day, series_goal, count in rows:
+        answers_by_day[day].append((series_goal, count))
+
+    days: list[PracticeCalendarDay] = []
+    day = first_day
+    while day < next_first_day:
+        answers = answers_by_day.get(day, [])
+        series_count = daily_series_count(answers)
+        days.append(
+            PracticeCalendarDay(
+                day=day,
+                state=practice_day_state(
+                    day,
+                    tracking_started_on=tracking_started_on,
+                    today=today,
+                    series_count=series_count,
+                ),
+                series_count=displayed_series_count(series_count),
+                answer_count=sum(count for _, count in answers),
+            )
+        )
+        day += timedelta(days=1)
+
+    return PracticeCalendar(
+        year=year,
+        month=month,
+        first_month=tracking_started_on.replace(day=1),
+        current_month=today.replace(day=1),
+        days=days,
+    )

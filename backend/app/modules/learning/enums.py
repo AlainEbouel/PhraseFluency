@@ -14,3 +14,11 @@ class TextProgressStatus(str, enum.Enum):
     # touches mastery_score/counts/next_review_at_exercise/rotation_position,
     # only status changes. Distinct from DISABLED (permanent, admin-only).
     BENCHED = "BENCHED"
+
+
+class PracticeDayState(str, enum.Enum):
+    BEFORE_TRACKING = "BEFORE_TRACKING"
+    FUTURE = "FUTURE"
+    NONE = "NONE"
+    COMPLETE = "COMPLETE"
+    PARTIAL = "PARTIAL"

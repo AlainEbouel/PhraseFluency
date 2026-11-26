@@ -29,7 +29,7 @@ from app.modules.learning.engine import (
     review_interval_for,
     select_next,
 )
-from app.modules.learning.service import get_or_create_learning_state
+from app.modules.learning.service import get_or_create_learning_state, record_practice_answer
 from app.modules.texts.models import Text, TextVersion
 from app.modules.users.models import User
 from app.shared.mixins import utcnow
@@ -227,6 +227,7 @@ def submit_dictation_answer(
         learning_state.series_success_count = series.success_count
         learning_state.series_points = series.points
     db.add(learning_state)
+    record_practice_answer(db, user.id, learning_state.series_goal)
 
     db.commit()
 

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { fetchDashboard } from "../../api/statistics";
 import type { Dashboard } from "../../api/statistics";
 import { Meter } from "../../components/Meter";
+import { PracticeCalendar } from "./PracticeCalendar";
 
 export function DashboardPage() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
@@ -88,6 +89,8 @@ export function DashboardPage() {
           {dashboard.tests_completed} test(s) complété(s) · {dashboard.tests_in_progress} en cours
         </span>
       </div>
+
+      <PracticeCalendar />
     </div>
   );
 }

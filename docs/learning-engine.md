@@ -118,6 +118,26 @@ review schedule are kept, so a reactivated text resumes exactly where it
 left off. `BENCHED` is distinct from the admin-only, permanent
 `DISABLED`.
 
+## Practice calendar
+
+Every committed answer that advances the series (translation or
+dictation; not skips, pending retry offers, re-evaluations or explore
+alternatives) is logged with the series goal in force at that moment.
+
+The dashboard calendar shows, for each day of a month, the number of
+series completed that day: each answer is worth `1 / series_goal` of the
+goal in force when it was made, so changing the goal never rewrites past
+days. Days are cut at midnight in the viewer's time zone.
+
+-   0: no answer that day;
+-   whole number (1, 2, ...): only complete series;
+-   decimal (0.48 for 12/25, 1.48 for 37/25): an unfinished series,
+    truncated to two decimals so it never reads as a whole number;
+-   before tracking started (`practice_tracking_started_at`, the
+    deployment of this feature for existing users): shown as not tracked;
+    no history is reconstructed;
+-   after today: not yet happened.
+
 ## Test assignment
 
 Eligible waiting texts are grouped in sets of exactly 25.

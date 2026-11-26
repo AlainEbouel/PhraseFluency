@@ -9,6 +9,7 @@ import type {
   LevelSettingsRejected,
   NoExerciseAvailable,
   PendingSubmitResult,
+  PracticeCalendar,
   Progress,
   ReportTextResult,
   SeriesSettings,
@@ -40,6 +41,12 @@ export function updateLevelSettings(
       current_level_share: update.currentLevelShare ?? null,
     }),
   });
+}
+
+export function fetchPracticeCalendar(year: number, month: number): Promise<PracticeCalendar> {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const query = new URLSearchParams({ year: String(year), month: String(month), tz });
+  return apiRequest(`/api/v1/learning/practice-calendar?${query}`);
 }
 
 export function fetchSeriesSettings(): Promise<SeriesSettings> {

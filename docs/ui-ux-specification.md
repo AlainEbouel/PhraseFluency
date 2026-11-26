@@ -56,6 +56,10 @@ Show:
 -   recent performance trend;
 -   Continue Learning;
 -   Start/Continue Test where available.
+-   practice calendar: one month at a time, from the month tracking
+    started to the current one; each day shows the series completed
+    that day (white 0, green whole number, orange unfinished series,
+    dark crossed-out cell before tracking started).
 
 If no test exists:
 

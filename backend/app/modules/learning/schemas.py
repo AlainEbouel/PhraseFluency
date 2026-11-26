@@ -1,9 +1,10 @@
 import uuid
+from datetime import date
 
 from pydantic import BaseModel, Field
 
 from app.modules.evaluations.enums import InputMethod, Verdict
-from app.modules.learning.enums import TextProgressStatus
+from app.modules.learning.enums import PracticeDayState, TextProgressStatus
 from app.modules.learning.engine import (
     MAX_NEW_TEXT_INSERTION_GAP,
     MAX_SERIES_GOAL,
@@ -185,3 +186,22 @@ class ExploreOut(BaseModel):
     usage_note_alternative: str | None
     feedback: str
     writing_issues: list[str]
+
+
+class PracticeCalendarDayOut(BaseModel):
+    day: date
+    state: PracticeDayState
+    series_count: float
+    answer_count: int
+
+    model_config = {"from_attributes": True}
+
+
+class PracticeCalendarOut(BaseModel):
+    year: int
+    month: int
+    first_month: date
+    current_month: date
+    days: list[PracticeCalendarDayOut]
+
+    model_config = {"from_attributes": True}

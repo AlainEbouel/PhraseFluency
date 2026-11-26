@@ -899,6 +899,199 @@ button {
   border-top: 1px solid var(--border-hairline);
 }
 
+/* ---------- Practice calendar ---------- */
+
+.practice-calendar {
+  margin-top: var(--space-5);
+  --calendar-complete: var(--cat-green);
+  --calendar-partial: #d4561f;
+  --calendar-untracked: #1b2030;
+}
+
+.practice-calendar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.practice-calendar-header h2 {
+  margin-bottom: var(--space-1);
+}
+
+.practice-calendar-subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.practice-calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.practice-calendar-month {
+  min-width: 9.5rem;
+  text-align: center;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+
+.icon-only-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--gridline);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.icon-only-button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.icon-only-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.icon-only-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.practice-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+  max-width: 560px;
+}
+
+.practice-calendar-weekday {
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  padding-bottom: var(--space-1);
+}
+
+.practice-day {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-day-number {
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.practice-day-value {
+  font-weight: 800;
+  font-size: clamp(0.75rem, 2.6vw, 1.1rem);
+}
+
+.practice-day-none {
+  background: var(--surface-1);
+  border-color: var(--gridline);
+  color: var(--text-secondary);
+}
+
+.practice-day-complete {
+  background: var(--calendar-complete);
+  color: #ffffff;
+}
+
+.practice-day-partial {
+  background: var(--calendar-partial);
+  color: #ffffff;
+}
+
+.practice-day-before-tracking {
+  background: linear-gradient(
+      to top right,
+      transparent calc(50% - 1px),
+      rgba(255, 255, 255, 0.4) 50%,
+      transparent calc(50% + 1px)
+    ),
+    var(--calendar-untracked);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.practice-day-future {
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.practice-day-today {
+  box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--brand);
+}
+
+.practice-calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  list-style: none;
+  margin: var(--space-4) 0 0 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.practice-calendar-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.practice-legend-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border-width: 1px;
+  border-style: solid;
+}
+
+.practice-legend-swatch:not(.practice-day-none) {
+  border-color: transparent;
+}
+
+/* Phone width: day number stacked above the value, too narrow for a corner label. */
+@media (max-width: 600px) {
+  .practice-day {
+    flex-direction: column;
+    border-radius: 6px;
+  }
+
+  .practice-day-number {
+    position: static;
+    font-size: 0.6rem;
+    line-height: 1;
+  }
+
+  .practice-day-value {
+    font-size: 0.72rem;
+    line-height: 1.2;
+  }
+}
+
 /* ---------- Learning screen ---------- */
 
 .learning-screen {

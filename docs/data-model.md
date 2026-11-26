@@ -112,6 +112,20 @@ if the text was `ACTIVE`. There is no undo, matching `MANUALLY_ACQUIRED`.
 -   last_review_at_exercise: exercise sequence value at which a due
     review was last served (null if none yet); gates how soon the next
     one can be injected
+-   target_level, current_level_share: the two-tier bank composition
+-   series_goal, series_progress, series_success_count, series_points
+-   new_text_insertion_gap
+-   practice_tracking_started_at: first instant covered by the practice
+    calendar
+
+## PracticeAnswer
+
+One committed, series-advancing answer, feeding the practice calendar.
+
+-   id
+-   user_id
+-   series_goal: goal in force when the answer was committed
+-   created_at
 
 ## Attempt
 

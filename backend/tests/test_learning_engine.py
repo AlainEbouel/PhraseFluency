@@ -1,17 +1,23 @@
+from datetime import date
+from fractions import Fraction
+
 import pytest
 
 from app.modules.evaluations.enums import Verdict
-from app.modules.learning.enums import TextProgressStatus
+from app.modules.learning.enums import PracticeDayState, TextProgressStatus
 from app.modules.learning.engine import (
     QueueCandidate,
     TextProgressState,
     advance_series,
+    daily_series_count,
+    displayed_series_count,
     decrease_repetition,
     increase_repetition,
     insertion_rotation_position,
     is_imperfect,
     manually_acquire,
     points_for_verdict,
+    practice_day_state,
     prioritized_tiers,
     record_attempt,
     review_interval_for,
@@ -538,3 +544,61 @@ class TestInsertionRotationPosition:
 
         assert position == 12
         assert shift_from == 12
+
+
+class TestDailySeriesCount:
+    def test_no_answer_is_zero_series(self):
+        assert daily_series_count([]) == 0
+
+    def test_a_partial_series_is_answers_over_goal(self):
+        assert daily_series_count([(25, 12)]) == Fraction(12, 25)
+
+    def test_one_full_series_plus_a_partial_one(self):
+        assert daily_series_count([(25, 37)]) == Fraction(37, 25)
+
+    def test_each_answer_counts_against_the_goal_in_force_when_it_was_made(self):
+        # 5 answers at goal 10 (half a series) + 10 answers at goal 20 (half a series).
+        assert daily_series_count([(10, 5), (20, 10)]) == 1
+
+
+class TestDisplayedSeriesCount:
+    @pytest.mark.parametrize(
+        "series_count,expected",
+        [
+            (Fraction(12, 25), 0.48),
+            (Fraction(37, 25), 1.48),
+            (Fraction(2), 2.0),
+            (Fraction(29, 30), 0.96),
+            (Fraction(199, 200), 0.99),
+        ],
+    )
+    def test_truncates_to_two_decimals(self, series_count, expected):
+        assert displayed_series_count(series_count) == expected
+
+
+class TestPracticeDayState:
+    START = date(2026, 11, 20)
+    TODAY = date(2026, 11, 26)
+
+    def state(self, day, series_count):
+        return practice_day_state(
+            day, tracking_started_on=self.START, today=self.TODAY, series_count=series_count
+        )
+
+    def test_days_before_tracking_started(self):
+        assert self.state(date(2026, 11, 19), Fraction(0)) == PracticeDayState.BEFORE_TRACKING
+
+    def test_the_tracking_start_day_itself_is_tracked(self):
+        assert self.state(self.START, Fraction(0)) == PracticeDayState.NONE
+
+    def test_days_after_today(self):
+        assert self.state(date(2026, 11, 27), Fraction(0)) == PracticeDayState.FUTURE
+
+    def test_no_practice(self):
+        assert self.state(self.TODAY, Fraction(0)) == PracticeDayState.NONE
+
+    def test_whole_number_of_series(self):
+        assert self.state(self.TODAY, Fraction(2)) == PracticeDayState.COMPLETE
+
+    def test_an_unfinished_series(self):
+        assert self.state(self.TODAY, Fraction(37, 25)) == PracticeDayState.PARTIAL

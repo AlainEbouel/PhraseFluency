@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, Text as TextColumn
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Index, Integer, Text as TextColumn
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -15,6 +15,7 @@ from app.modules.learning.engine import (
 )
 from app.modules.learning.enums import TextProgressStatus
 from app.modules.texts.models import Difficulty
+from app.shared.mixins import CreatedAtMixin, UUIDPrimaryKeyMixin, utcnow
 
 
 class UserTextProgress(Base):
@@ -77,3 +78,19 @@ class UserLearningState(Base):
     new_text_insertion_gap: Mapped[int] = mapped_column(
         Integer, default=DEFAULT_NEW_TEXT_INSERTION_GAP
     )
+    practice_tracking_started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class PracticeAnswer(Base, UUIDPrimaryKeyMixin, CreatedAtMixin):
+    """One committed answer (translation or dictation) that advanced the
+    user's series — the daily history behind the practice calendar."""
+
+    __tablename__ = "practice_answers"
+    __table_args__ = (Index("ix_practice_answers_user_created", "user_id", "created_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    series_goal: Mapped[int] = mapped_column(Integer)
