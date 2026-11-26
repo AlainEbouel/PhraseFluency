@@ -998,14 +998,14 @@ button {
   position: absolute;
   top: 3px;
   left: 5px;
-  font-size: 0.65rem;
-  font-weight: 700;
-  opacity: 0.75;
+  font-size: 0.62rem;
+  font-weight: 400;
+  opacity: 0.6;
 }
 
 .practice-day-value {
   font-weight: 800;
-  font-size: clamp(0.75rem, 2.6vw, 1.1rem);
+  font-size: clamp(0.85rem, 2.8vw, 1.3rem);
 }
 
 .practice-day-none {
@@ -1082,13 +1082,13 @@ button {
 
   .practice-day-number {
     position: static;
-    font-size: 0.6rem;
+    font-size: 0.55rem;
     line-height: 1;
   }
 
   .practice-day-value {
-    font-size: 0.72rem;
-    line-height: 1.2;
+    font-size: 0.85rem;
+    line-height: 1.15;
   }
 }
 
